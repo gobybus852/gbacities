@@ -1,0 +1,416 @@
+import React, { useState, useMemo } from 'react';
+import { MapPin, Bus, Copy, CheckCircle, Gift, ArrowRight, RotateCcw, Sparkles, Navigation, Info } from 'lucide-react';
+
+// --- 測驗數據 (直接使用你提供的 JSON) ---
+const quizData = {
+  "quizMetadata": {
+    "title": "🧩 大灣區城市配對測驗",
+    "description": "10條問題，搵出最適合你嘅粵港澳大灣區城市",
+    "version": "1.0"
+  },
+  "dimensions": [
+    "fastPace", "lowCost", "cultureDiversity", "cantonese", "nature",
+    "foodVariety", "socialLife", "publicTransport", "techFinance", "stableLife"
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "text": "你理想嘅工作節奏係？",
+      "icon": "⚡",
+      "options": [
+        { "text": "衝衝衝，越快越好，機會唔等人", "weights": { "fastPace": 5, "stableLife": 1 } },
+        { "text": "穩定有規劃，work-life balance", "weights": { "fastPace": 2, "stableLife": 4 } },
+        { "text": "慢活享受，唔想太大壓力", "weights": { "fastPace": 1, "stableLife": 5 } },
+        { "text": "隨心所欲，自己話事 (Freelance/Slash)", "weights": { "fastPace": 3, "stableLife": 2 } }
+      ]
+    },
+    {
+      "id": 2,
+      "text": "你每個月願意花幾多錢喺租屋？",
+      "icon": "🏠",
+      "options": [
+        { "text": "$8000+ 住市中心，方便最重要", "weights": { "lowCost": 1 } },
+        { "text": "$5000-$8000 中價位，配套齊全", "weights": { "lowCost": 3 } },
+        { "text": "$3000-$5000 慳啲，留錢去旅行", "weights": { "lowCost": 4 } },
+        { "text": "無所謂，最緊要間屋靚/有特色", "weights": { "lowCost": 2 } }
+      ]
+    },
+    {
+      "id": 3,
+      "text": "放工放假你最想去邊？",
+      "icon": "🎉",
+      "options": [
+        { "text": "商場行街、睇戲、食好西", "weights": { "cultureDiversity": 4, "nature": 1 } },
+        { "text": "行山、海邊、露營、影相", "weights": { "cultureDiversity": 2, "nature": 5 } },
+        { "text": "文青cafe、書店、藝術展", "weights": { "cultureDiversity": 5, "nature": 2 } },
+        { "text": "夜市、燒烤、飲酒吹水", "weights": { "cultureDiversity": 3, "socialLife": 4 } }
+      ]
+    },
+    {
+      "id": 4,
+      "text": "你平時習慣用咩語言？",
+      "icon": "🗣️",
+      "options": [
+        { "text": "廣東話為主（最好個個都識講）", "weights": { "cantonese": 5 } },
+        { "text": "普通話都得，唔怕溝通", "weights": { "cantonese": 2 } },
+        { "text": "英文最舒服，國際化環境", "weights": { "cantonese": 1 } },
+        { "text": "三語夾雜，冇咩所謂", "weights": { "cantonese": 3 } }
+      ]
+    },
+    {
+      "id": 5,
+      "text": "你鍾意住咩類型嘅社區？",
+      "icon": "🏘️",
+      "options": [
+        { "text": "高密度市中心，行路就到地鐵", "weights": { "publicTransport": 5, "nature": 1 } },
+        { "text": "低密度住宅，有露台/花園", "weights": { "nature": 5, "publicTransport": 2 } },
+        { "text": "舊區活化，有特色小店同人情味", "weights": { "cultureDiversity": 4, "nature": 3 } },
+        { "text": "新發展區，規劃靚但未完全成熟", "weights": { "stableLife": 2, "lowCost": 4 } }
+      ]
+    },
+    {
+      "id": 6,
+      "text": "你食嘢最重視咩？",
+      "icon": "🍜",
+      "options": [
+        { "text": "米芝蓮、精緻餐飲、打卡靚", "weights": { "foodVariety": 4, "cultureDiversity": 3 } },
+        { "text": "地道小食、大排檔、平靚正", "weights": { "foodVariety": 5, "lowCost": 4 } },
+        { "text": "健康有機、素食、超級食物", "weights": { "foodVariety": 2, "nature": 4 } },
+        { "text": "家鄉味、港式茶記、懷舊菜", "weights": { "foodVariety": 3, "cantonese": 4 } }
+      ]
+    },
+    {
+      "id": 7,
+      "text": "你周末多數同咩人一齊？",
+      "icon": "👥",
+      "options": [
+        { "text": "一大班朋友，嘈喧巴閉", "weights": { "socialLife": 5 } },
+        { "text": "兩三個知己，傾計食飯", "weights": { "socialLife": 4 } },
+        { "text": "自己一個，享受me time", "weights": { "socialLife": 1 } },
+        { "text": "屋企人，尤其帶埋細路/長老", "weights": { "socialLife": 3, "stableLife": 4 } }
+      ]
+    },
+    {
+      "id": 8,
+      "text": "你出行主要靠咩交通工具？",
+      "icon": "🚌",
+      "options": [
+        { "text": "地鐵/巴士，唔想揸車", "weights": { "publicTransport": 5 } },
+        { "text": "自己揸車，自由度高", "weights": { "publicTransport": 1 } },
+        { "text": "單車/步行，綠色出行", "weights": { "publicTransport": 2, "nature": 3 } },
+        { "text": "的士/網約車，懶得諗路線", "weights": { "publicTransport": 3 } }
+      ]
+    },
+    {
+      "id": 9,
+      "text": "你從事/想從事邊個行業？",
+      "icon": "💼",
+      "options": [
+        { "text": "金融、科技、初創、貿易", "weights": { "techFinance": 5 } },
+        { "text": "教育、醫療、社工、非牟利", "weights": { "stableLife": 4 } },
+        { "text": "旅遊、酒店、餐飲、娛樂", "weights": { "socialLife": 4, "cultureDiversity": 3 } },
+        { "text": "文創、設計、媒體、藝術", "weights": { "cultureDiversity": 5 } }
+      ]
+    },
+    {
+      "id": 10,
+      "text": "你對未來五年嘅想像係？",
+      "icon": "🔮",
+      "options": [
+        { "text": "發展事業，儲第一桶金", "weights": { "techFinance": 4, "fastPace": 4 } },
+        { "text": "結婚買樓，安定落嚟", "weights": { "stableLife": 5 } },
+        { "text": "周圍體驗，唔想被綁死", "weights": { "cultureDiversity": 4, "fastPace": 1 } },
+        { "text": "半退休，做自己鍾意嘅嘢", "weights": { "stableLife": 3, "lowCost": 3 } }
+      ]
+    }
+  ],
+  "cities": [
+    { "name": "香港", "slogan": "國際都會．快節奏夢想地", "tags": ["高效", "多元化", "金融中心"], "highlights": ["維港夜景", "米芝蓮星級食府", "離島露營", "藝術展覽"], "livingTips": "住新界東/西鐵沿線，性價比高", "transportTips": "地鐵四通八達，巴士小巴密", "color": "#1B2A4A", "weightVector": { "fastPace": 5, "lowCost": 1, "cultureDiversity": 5, "cantonese": 5, "nature": 3, "foodVariety": 5, "socialLife": 4, "publicTransport": 5, "techFinance": 5, "stableLife": 3 } },
+    { "name": "深圳", "slogan": "科創之都．年輕人的戰場", "tags": ["效率至上", "科技控", "夜生活"], "highlights": ["華強北", "南山科技園", "歡樂港灣", "萬象天地"], "livingTips": "南山/福田沿地鐵線", "transportTips": "永東/環島巴士直達深圳灣、福田、皇崗口岸", "color": "#00B4D8", "weightVector": { "fastPace": 5, "lowCost": 2, "cultureDiversity": 4, "cantonese": 2, "nature": 3, "foodVariety": 5, "socialLife": 4, "publicTransport": 4, "techFinance": 5, "stableLife": 2 } },
+    { "name": "廣州", "slogan": "千年商都．煙火氣與藝術交織", "tags": ["歷史底蘊", "粵語核心", "美食天堂"], "highlights": ["珠江新城", "沙面", "永慶坊", "長隆"], "livingTips": "地鐵沿線，舊城區更有味道", "transportTips": "高鐵南站+地鐵，或直通巴士", "color": "#E63946", "weightVector": { "fastPace": 3, "lowCost": 3, "cultureDiversity": 4, "cantonese": 4, "nature": 3, "foodVariety": 5, "socialLife": 5, "publicTransport": 4, "techFinance": 3, "stableLife": 3 } },
+    { "name": "澳門", "slogan": "中西文化．慢活悠然", "tags": ["世遺歷史", "葡撻", "豪華酒店"], "highlights": ["大三巴", "路環", "teamLab", "葡國菜"], "livingTips": "氹仔或澳門半島近輕軌", "transportTips": "金光飛航/噴射飛航，或經港珠澳大橋金巴", "color": "#F4A261", "weightVector": { "fastPace": 2, "lowCost": 2, "cultureDiversity": 4, "cantonese": 4, "nature": 2, "foodVariety": 4, "socialLife": 4, "publicTransport": 3, "techFinance": 2, "stableLife": 4 } },
+    { "name": "珠海", "slogan": "宜居海濱．養老度假首選", "tags": ["寧靜", "海景", "低密度"], "highlights": ["情侶路", "長隆海洋王國", "日月貝", "海島"], "livingTips": "近情侶路或橫琴", "transportTips": "港珠澳大橋直達，或九洲港船", "color": "#2A9D8F", "weightVector": { "fastPace": 2, "lowCost": 3, "cultureDiversity": 3, "cantonese": 3, "nature": 5, "foodVariety": 3, "socialLife": 3, "publicTransport": 3, "techFinance": 2, "stableLife": 4 } },
+    { "name": "佛山", "slogan": "武術之鄉．嶺南文化傳承", "tags": ["功夫", "醒獅", "陶瓷"], "highlights": ["祖廟", "嶺南天地", "西樵山", "順德美食"], "livingTips": "禪城或南海區", "transportTips": "高鐵廣州南轉地鐵，或直巴", "color": "#E9C46A", "weightVector": { "fastPace": 2, "lowCost": 4, "cultureDiversity": 3, "cantonese": 4, "nature": 3, "foodVariety": 4, "socialLife": 3, "publicTransport": 3, "techFinance": 2, "stableLife": 4 } },
+    { "name": "東莞", "slogan": "製造名城．進取務實", "tags": ["工廠", "創業", "華為基地"], "highlights": ["松山湖", "可園", "下壩坊"], "livingTips": "近松山湖或地鐵2號線", "transportTips": "高鐵虎門站，或直通巴士", "color": "#8ECAE6", "weightVector": { "fastPace": 3, "lowCost": 3, "cultureDiversity": 2, "cantonese": 2, "nature": 2, "foodVariety": 3, "socialLife": 3, "publicTransport": 3, "techFinance": 3, "stableLife": 3 } },
+    { "name": "中山", "slogan": "僑鄉慢城．宜居之選", "tags": ["悠閒", "乳鴿", "孫中山"], "highlights": ["孫文西路", "詹園", "崖口村"], "livingTips": "石岐區或火炬開發區", "transportTips": "深中通道通車後更便捷，現有直巴", "color": "#B5838D", "weightVector": { "fastPace": 1, "lowCost": 4, "cultureDiversity": 2, "cantonese": 3, "nature": 4, "foodVariety": 3, "socialLife": 2, "publicTransport": 2, "techFinance": 1, "stableLife": 5 } },
+    { "name": "惠州", "slogan": "半城山色半城湖", "tags": ["山水", "溫泉", "養生"], "highlights": ["西湖", "羅浮山", "雙月灣"], "livingTips": "惠城區或大亞灣", "transportTips": "高鐵惠州南站，或直巴", "color": "#6C9EBF", "weightVector": { "fastPace": 1, "lowCost": 5, "cultureDiversity": 2, "cantonese": 2, "nature": 5, "foodVariety": 2, "socialLife": 2, "publicTransport": 2, "techFinance": 1, "stableLife": 4 } },
+    { "name": "江門", "slogan": "僑都之鄉．懷舊風情", "tags": ["碉樓", "影視", "慢活"], "highlights": ["開平碉樓", "小鳥天堂", "三十三墟街"], "livingTips": "蓬江區", "transportTips": "高鐵江門東站，直巴較少", "color": "#A7C5BD", "weightVector": { "fastPace": 1, "lowCost": 5, "cultureDiversity": 1, "cantonese": 3, "nature": 4, "foodVariety": 2, "socialLife": 2, "publicTransport": 1, "techFinance": 1, "stableLife": 5 } },
+    { "name": "肇慶", "slogan": "山水名城．七星岩奇觀", "tags": ["喀斯特", "硯都", "養肺"], "highlights": ["七星岩", "鼎湖山", "古城牆"], "livingTips": "端州區", "transportTips": "高鐵肇慶東站，車程約1.5小時", "color": "#B6C9B0", "weightVector": { "fastPace": 1, "lowCost": 5, "cultureDiversity": 1, "cantonese": 2, "nature": 5, "foodVariety": 1, "socialLife": 1, "publicTransport": 1, "techFinance": 1, "stableLife": 4 } }
+  ],
+  "promoCode": {
+    "code": "BACK2BUS",
+    "discount": "$5 HKD",
+    "validUntil": "2026-05-03",
+    "usageLimit": "不限次數",
+    "platform": "Go巴出行微信小程式",
+    "eligibleRoutes": ["香港→深圳", "香港→澳門", "香港→中山", "香港→順德", "香港→開平", "香港→廣州"],
+    "howToApply": "喺支付頁面輸入優惠碼 BACK2BUS",
+    "terms": "優惠只限用微信小程式買飛嘅朋友，名額有限，先到先得。受條款及細則約束，詳情睇小程式內公告。"
+  }
+};
+
+export default function App() {
+  const [step, setStep] = useState('start'); // 'start', 'quiz', 'result'
+  const [currentQ, setCurrentQ] = useState(0);
+  const [userScores, setUserScores] = useState(
+    quizData.dimensions.reduce((acc, dim) => ({ ...acc, [dim]: 0 }), {})
+  );
+  const [matchedCity, setMatchedCity] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  // 處理選項點擊
+  const handleOptionClick = (weights) => {
+    // 更新分數
+    const newScores = { ...userScores };
+    Object.keys(weights).forEach(dim => {
+      newScores[dim] += weights[dim];
+    });
+    setUserScores(newScores);
+
+    // 下一題或顯示結果
+    if (currentQ < quizData.questions.length - 1) {
+      setCurrentQ(currentQ + 1);
+    } else {
+      calculateResult(newScores);
+    }
+  };
+
+  // 使用餘弦相似度 (Cosine Similarity) 計算最佳匹配城市
+  const calculateResult = (finalScores) => {
+    let bestMatch = null;
+    let highestScore = -1;
+
+    quizData.cities.forEach(city => {
+      let dotProduct = 0;
+      let normUser = 0;
+      let normCity = 0;
+
+      quizData.dimensions.forEach(dim => {
+        const u = finalScores[dim] || 0;
+        const c = city.weightVector[dim] || 0;
+        dotProduct += u * c;
+        normUser += u * u;
+        normCity += c * c;
+      });
+
+      const similarity = (normUser === 0 || normCity === 0) 
+        ? 0 
+        : dotProduct / (Math.sqrt(normUser) * Math.sqrt(normCity));
+
+      if (similarity > highestScore) {
+        highestScore = similarity;
+        bestMatch = { ...city, matchPercentage: Math.round(similarity * 100) };
+      }
+    });
+
+    setMatchedCity(bestMatch);
+    setStep('result');
+  };
+
+  // 重置測驗
+  const resetQuiz = () => {
+    setStep('start');
+    setCurrentQ(0);
+    setUserScores(quizData.dimensions.reduce((acc, dim) => ({ ...acc, [dim]: 0 }), {}));
+    setMatchedCity(null);
+    setCopied(false);
+  };
+
+  // 複製優惠碼
+  const copyPromoCode = () => {
+    navigator.clipboard.writeText(quizData.promoCode.code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // --- 畫面組件: 首頁 ---
+  if (step === 'start') {
+    return (
+      <div className="min-h-screen bg-orange-50 flex flex-col items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 text-center border border-orange-100">
+          <div className="text-6xl mb-6">🧩</div>
+          <h1 className="text-3xl font-bold text-gray-800 mb-4 tracking-tight">{quizData.quizMetadata.title}</h1>
+          <p className="text-gray-600 mb-10 text-lg">{quizData.quizMetadata.description}</p>
+          <button 
+            onClick={() => setStep('quiz')}
+            className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold py-4 rounded-xl text-xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2"
+          >
+            開始測驗 <ArrowRight size={24} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- 畫面組件: 測驗中 ---
+  if (step === 'quiz') {
+    const q = quizData.questions[currentQ];
+    const progress = ((currentQ) / quizData.questions.length) * 100;
+
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center p-4 sm:p-6 font-sans">
+        <div className="max-w-md w-full mt-4 sm:mt-10">
+          {/* 進度條 */}
+          <div className="mb-6">
+            <div className="flex justify-between text-sm text-gray-500 mb-2 font-medium">
+              <span>進度</span>
+              <span>{currentQ + 1} / {quizData.questions.length}</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2.5">
+              <div className="bg-orange-500 h-2.5 rounded-full transition-all duration-300 ease-out" style={{ width: `${progress}%` }}></div>
+            </div>
+          </div>
+
+          {/* 問題卡片 */}
+          <div className="bg-white rounded-3xl shadow-lg p-6 sm:p-8 mb-6 border border-gray-100">
+            <div className="text-5xl mb-4 text-center">{q.icon}</div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center leading-relaxed">
+              {q.text}
+            </h2>
+            
+            <div className="space-y-3">
+              {q.options.map((opt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleOptionClick(opt.weights)}
+                  className="w-full text-left p-4 rounded-xl border-2 border-gray-100 hover:border-orange-400 hover:bg-orange-50 transition-colors text-gray-700 font-medium text-lg active:bg-orange-100"
+                >
+                  {opt.text}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- 畫面組件: 結果頁 ---
+  if (step === 'result' && matchedCity) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center p-4 sm:p-6 font-sans pb-12">
+        <div className="max-w-md w-full space-y-6 mt-4">
+          
+          {/* 結果標頭 */}
+          <div className="text-center space-y-2">
+            <p className="text-gray-500 font-medium">最適合你嘅大灣區城市係...</p>
+            <div className="inline-flex items-center justify-center space-x-2 bg-orange-100 text-orange-600 px-4 py-1.5 rounded-full text-sm font-bold mb-2">
+              <Sparkles size={16} />
+              <span>匹配度 {matchedCity.matchPercentage}%</span>
+            </div>
+          </div>
+
+          {/* 城市卡片 */}
+          <div className="bg-white rounded-3xl shadow-xl overflow-hidden border-2" style={{ borderColor: matchedCity.color }}>
+            <div className="p-8 text-center text-white" style={{ backgroundColor: matchedCity.color }}>
+              <h1 className="text-5xl font-extrabold mb-2 tracking-wider">{matchedCity.name}</h1>
+              <p className="text-lg opacity-90 font-medium">{matchedCity.slogan}</p>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              {/* Tags */}
+              <div className="flex flex-wrap gap-2 justify-center">
+                {matchedCity.tags.map((tag, idx) => (
+                  <span key={idx} className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-medium">
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+
+              {/* Highlights */}
+              <div>
+                <h3 className="text-gray-400 text-sm font-bold uppercase tracking-wider mb-3 text-center">城市亮點</h3>
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  {matchedCity.highlights.map((hl, idx) => (
+                    <div key={idx} className="bg-orange-50 text-orange-800 rounded-lg p-2 text-sm font-medium">
+                      {hl}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <hr className="border-gray-100" />
+
+              {/* Tips */}
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="bg-blue-100 p-2 rounded-full text-blue-600 shrink-0">
+                    <MapPin size={20} />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-800 text-sm">居住建議</h4>
+                    <p className="text-gray-600 text-sm mt-0.5">{matchedCity.livingTips}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <div className="bg-green-100 p-2 rounded-full text-green-600 shrink-0">
+                    <Navigation size={20} />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-800 text-sm">交通攻略</h4>
+                    <p className="text-gray-600 text-sm mt-0.5">{matchedCity.transportTips}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 專屬優惠碼區塊 (高飽和度、電商感設計) */}
+          <div className="bg-gradient-to-br from-red-500 to-orange-500 rounded-3xl shadow-lg p-6 text-white relative overflow-hidden mt-8">
+            <div className="absolute -right-6 -top-6 text-white/20">
+              <Gift size={120} />
+            </div>
+            
+            <div className="relative z-10">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="bg-yellow-400 text-red-700 text-xs font-extrabold px-2 py-1 rounded">專屬福利</span>
+                <h3 className="font-bold text-lg">出發去 {matchedCity.name}！</h3>
+              </div>
+              
+              <div className="mt-4 bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/30 border-dashed">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="text-white/80 text-sm mb-1">Go巴出行 優惠碼</p>
+                    <div className="text-2xl font-black tracking-widest text-yellow-300">
+                      {quizData.promoCode.code}
+                    </div>
+                  </div>
+                  <button 
+                    onClick={copyPromoCode}
+                    className="bg-white text-red-500 p-3 rounded-full hover:bg-gray-50 transition-colors shadow-md flex items-center justify-center"
+                  >
+                    {copied ? <CheckCircle size={24} className="text-green-500" /> : <Copy size={24} />}
+                  </button>
+                </div>
+                <div className="mt-3 pt-3 border-t border-white/20 flex justify-between items-end">
+                  <div className="text-sm font-medium">
+                    購票即享 <span className="text-yellow-300 text-xl font-bold">{quizData.promoCode.discount}</span> 優惠
+                  </div>
+                  <div className="text-xs text-white/70">
+                    有效期至: {quizData.promoCode.validUntil.split('-')[0]}年{quizData.promoCode.validUntil.split('-')[1]}月{quizData.promoCode.validUntil.split('-')[2]}日
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 text-xs text-white/80 flex items-start gap-1.5 leading-relaxed bg-black/10 p-3 rounded-lg">
+                 <Info size={14} className="shrink-0 mt-0.5" />
+                 <p>使用方式：{quizData.promoCode.howToApply}。{quizData.promoCode.terms}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* 重做按鈕 */}
+          <button 
+            onClick={resetQuiz}
+            className="w-full bg-white text-gray-500 hover:text-gray-700 hover:bg-gray-50 font-bold py-4 rounded-xl shadow-sm border border-gray-200 transition-colors flex items-center justify-center gap-2 mt-4"
+          >
+            <RotateCcw size={20} /> 重新測驗
+          </button>
+
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
